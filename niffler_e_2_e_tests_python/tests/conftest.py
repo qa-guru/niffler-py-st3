@@ -309,3 +309,46 @@ def api_update_category(envs):
     return _update_category
 
 
+@pytest.fixture
+def api_update_user(envs):
+    """Фикстура для обновления данных пользователя через API с авторизацией."""
+
+    def _update_user(user_data: dict):
+        API_URL = os.getenv("API_URL")  # Например, "https://api.example.com"
+        TOKEN = os.getenv("TOKEN")  # Токен авторизации
+
+        response = requests.post(
+            f"{API_URL}/users/update",
+            json=user_data,
+            headers={
+                "Authorization": f"Bearer {TOKEN}",
+                "Content-Type": "application/json"
+            }
+        )
+        response.raise_for_status()  # Бросит исключение при статусе 4xx/5xx
+        return response.json()
+
+    return _update_user
+
+
+@pytest.fixture
+def api_get_current_user(envs):
+    """Фикстура для получения данных текущего пользователя."""
+
+    def _get_current_user():
+        API_URL = os.getenv("API_URL")
+        TOKEN = os.getenv("TOKEN")
+
+        response = requests.get(
+            f"{API_URL}/users/current",
+            headers={
+                "Authorization": f"Bearer {TOKEN}",
+                "Content-Type": "application/json"
+            }
+        )
+        response.raise_for_status()
+        return response.json()
+
+    return _get_current_user
+
+
