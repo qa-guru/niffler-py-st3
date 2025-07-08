@@ -8,9 +8,16 @@ class ProfilePage:
         self.input_category = browser.element('#category')
         self.menu_button = browser.element('[aria-label="Menu"]')
         self.profile = browser.element('li.MuiMenuItem-root a.nav-link[href="/profile"]')
-        self.sign_out = browser.element('button').should(have.exact_text('Log out'))
+        self.sign_out_button = browser.all('li.MuiMenuItem-root').element_by(
+    have.text('Sign out')
+)
         self.title = browser.element('h2.MuiTypography-root.MuiTypography-h6')
-        self.confirm_button = browser.element('button:has-text("Log out"')
+
+        self.confirm_button = browser.element(
+    'div.MuiDialog-container button.MuiButton-containedPrimary'
+)
+
+
         self.cancel_button = browser.all('button').element_by(have.text('Close'))
         self.button_add_category = browser.element('.add-category__input-container button')
         self.successful_alert = browser.element('div.MuiTypography-body1')
@@ -53,7 +60,7 @@ class ProfilePage:
 
     def check_sign_out(self):
         self.menu_button.should(be.visible).click()
-        self.sign_out.should(be.visible).click()
+        self.sign_out_button.should(be.visible).click()
         self.title.should(have.text('Want to logout?'))
         self.confirm_button.should(be.visible).click()
         self.login_header.should(have.text('Log in'))
