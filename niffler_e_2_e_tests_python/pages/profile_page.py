@@ -16,8 +16,12 @@ class ProfilePage:
         self.confirm_button = browser.element(
     'div.MuiDialog-container button.MuiButton-containedPrimary'
 )
+        self.add_friend_button = browser.all('td[class*="MuiTableCell-alignRight"] button').first
+        self.successful_invitation_send_alert = browser.element('.MuiAlert-message')
 
 
+
+        self.all_people_button = browser.element('[role="menu"] li:nth-child(4) a')
         self.cancel_button = browser.all('button').element_by(have.text('Close'))
         self.button_add_category = browser.element('.add-category__input-container button')
         self.successful_alert = browser.element('div.MuiTypography-body1')
@@ -64,6 +68,16 @@ class ProfilePage:
         self.title.should(have.text('Want to logout?'))
         self.confirm_button.should(be.visible).click()
         self.login_header.should(have.text('Log in'))
+
+    def check_add_friends_invitation_send(self):
+        self.menu_button.should(be.visible).click()
+        self.all_people_button.should(be.visible).click()
+        self.add_friend_button.should(be.visible).click()
+        self.successful_invitation_send_alert.should(have.text('Invitation sent to'))
+
+
+
+
 
 
 

@@ -17,9 +17,6 @@ class TestLogin:
 
 
 
-    def test_successful_sign_out(self, authenticated_user):
-        username, _ = authenticated_user
-        profile_page.check_sign_out()
 
 
 

@@ -1,5 +1,8 @@
+from time import sleep
+
 from faker import Faker
 from niffler_e_2_e_tests_python.pages.profile_page import profile_page
+from niffler_e_2_e_tests_python.pages.register_page import registration_page
 
 
 class TestProfile:
@@ -41,6 +44,25 @@ class TestProfile:
         assert updated_user["id"] == user_id
         assert updated_user["fullname"] == new_fullname
         assert updated_user["username"] == "aslavret"  # Проверка неизменного поля
+
+
+    def test_successful_sign_out(self, authenticated_user):
+        username, _ = authenticated_user
+        profile_page.check_sign_out()
+
+
+
+
+    def test_add_friend_invitation_send(self, register_new_user, authenticated_user):
+        username, _ = authenticated_user
+        profile_page.check_add_friends_invitation_send()
+        sleep(5)
+
+
+
+
+
+
 
 
 
