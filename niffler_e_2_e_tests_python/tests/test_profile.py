@@ -7,14 +7,14 @@ from niffler_e_2_e_tests_python.pages.register_page import registration_page
 
 class TestProfile:
 
-    def test_successful_filling_form(self, profile_page_update_name, envs):
+    def test_successful_filling_form_via_ui(self, profile_page_update_name, envs):
         fake = Faker()
         profile_page.check_filling_form(fake.name())
 
 
 
 
-    def test_get_current_user(self, api_get_current_user):
+    def test_get_current_user_via_api(self, api_get_current_user):
         """Тест получения данных текущего пользователя"""
         # Получаем данные пользователя
         user_data = api_get_current_user()
@@ -28,7 +28,7 @@ class TestProfile:
 
 
 
-    def test_update_user_fullname(self, api_update_user):
+    def test_update_user_fullname_via_api(self, api_update_user):
         """Тест обновления fullname пользователя."""
 
         # Данные для обновления
@@ -46,17 +46,20 @@ class TestProfile:
         assert updated_user["username"] == "aslavret"  # Проверка неизменного поля
 
 
-    def test_successful_sign_out(self, authenticated_user):
+    def test_successful_sign_out_via_ui(self, authenticated_user):
         username, _ = authenticated_user
         profile_page.check_sign_out()
 
 
 
 
-    def test_add_friend_invitation_send(self, register_new_user, authenticated_user):
+    def test_add_friend_invitation_send_via_ui(self, register_new_user, authenticated_user):
         username, _ = authenticated_user
         profile_page.check_add_friends_invitation_send()
         sleep(5)
+
+
+
 
 
 
