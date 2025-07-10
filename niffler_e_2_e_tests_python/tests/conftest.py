@@ -1,12 +1,15 @@
 import os
 import uuid
 from typing import Dict, Any
+from urllib.parse import urljoin, urlparse, parse_qs
+
 import requests
 import pytest
 from dotenv import load_dotenv
 from faker import Faker
 from requests import HTTPError
-from selene import browser, be
+from selene import browser, be, have
+
 from niffler_e_2_e_tests_python.models.config import Envs
 from niffler_e_2_e_tests_python.pages.login_page import login_page
 from niffler_e_2_e_tests_python.pages.profile_page import profile_page
@@ -23,6 +26,7 @@ def envs() -> Envs:
         test_password=os.getenv("PASSWORD"),
         registration_url=os.getenv("REGISTRATION_URL"),
         auth_url=os.getenv("AUTH_URL"),
+        api_auth_url=os.getenv("API_AUTH_URL")
     )
 
 
@@ -85,17 +89,31 @@ def setup_mismatch_password_test(envs: Envs, generate_test_user):
     yield username, password
 
 
-@pytest.fixture
+@pytest.fixture(scope="session")
 def authenticated_user(envs: Envs):
     username, password = envs.test_username, envs.test_password
 
-    if envs.auth_url:
-        browser.open(envs.auth_url)
-    else:
+    if not envs.auth_url:
         pytest.skip("Auth URL not configured")
+
+    browser.open(envs.auth_url)
     login_page.sign_in(username, password)
 
-    yield username, password
+    auth_code = browser.driver.current_url.split("code=")[1].split("&")[0]
+
+    response = requests.post(
+        f"{envs.api_auth_url}/oauth2/token",
+        data={
+            "grant_type": "authorization_code",
+            "code": auth_code,
+            "redirect_uri": "http://frontend.niffler.dc/authorized",
+            "client_id": "client"
+        }
+    )
+
+    return response.json()["access_token"]
+
+
 
 
 @pytest.fixture
@@ -331,24 +349,108 @@ def api_update_user(envs):
     return _update_user
 
 
-@pytest.fixture
-def api_get_current_user(envs):
-    """Фикстура для получения данных текущего пользователя."""
+@pytest.fixture(scope="session")
+def authenticated_user_1(envs: Envs):
+    # 1. Инициируем авторизационный запрос
+    auth_url = urljoin(envs.API_AUTH_URL, "/oauth2/authorize")
+    params = {
+        "response_type": "code",
+        "client_id": "client",
+        "redirect_uri": "http://frontend.niffler.dc/authorized",
+        "scope": "openid",
+        "code_challenge": "sM2J3R_YRDfyYvdrdSZbovV6uLtY2K0IJocDtohJlWo",  # Должен соответствовать code_verifier
+        "code_challenge_method": "S256"
+    }
 
-    def _get_current_user():
-        API_URL = os.getenv("API_URL")
-        TOKEN = os.getenv("TOKEN")
+    # 2. Выполняем вход через UI (если требуется)
+    username, password = envs.test_username, envs.test_password
 
-        response = requests.get(
-            f"{API_URL}/users/current",
+    if not envs.auth_url:
+        pytest.skip("Auth URL not configured")
+
+    browser.open(envs.auth_url)
+    login_page.sign_in(username, password)
+
+    # 3. Получаем authorization code из URL редиректа
+    browser.should(have.url_containing("code="))
+    current_url = browser.driver.current_url
+    parsed = urlparse(current_url)
+    code = parse_qs(parsed.query)['code'][0]
+
+    # 4. Обмениваем code на access token
+    token_url = urljoin(envs.auth_url, "/oauth2/token")
+    token_data = {
+        "grant_type": "authorization_code",
+        "client_id": "client",
+        "redirect_uri": "http://frontend.niffler.dc/authorized",
+        "code": code,
+        "code_verifier": "sM2J3R_YRDfyYvdrdSZbovV6uLtY2K0IJocDtohJlWo"
+    }
+
+    response = requests.post(
+        token_url,
+        data=token_data,
+        headers={"Content-Type": "application/x-www-form-urlencoded"}
+    )
+    response.raise_for_status()
+
+    token_response = response.json()
+    return token_response["access_token"]
+
+
+@pytest.fixture(scope="session")
+def authenticated_user_api(envs: Envs):
+    """Получает токены через OAuth2 password flow"""
+    if not envs.api_auth_url:
+        pytest.skip("API auth URL not configured")
+
+    # URL для получения токенов (полный путь)
+    token_url = f"{envs.api_auth_url}/oauth2/token"
+
+    # Данные для аутентификации
+    auth_data = {
+        "client_id": "client",
+        "client_secret": "secret",  # если требуется
+        "username": envs.test_username,
+        "password": envs.test_password,
+        "grant_type": "password",
+        "scope": "openid"
+    }
+
+    try:
+        # Отправляем запрос с явным указанием accept header
+        response = requests.post(
+            token_url,
+            data=auth_data,
             headers={
-                "Authorization": f"Bearer {TOKEN}",
-                "Content-Type": "application/json"
-            }
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Accept": "application/json"  # явно запрашиваем JSON
+            },
+            allow_redirects=False  # предотвращаем перенаправления
         )
+
+        # Дебаг-вывод
+        print(f"Request URL: {token_url}")
+        print(f"Status code: {response.status_code}")
+        print(f"Response headers: {response.headers}")
+        print(f"Response content (first 200 chars): {response.text[:200]}")
+
         response.raise_for_status()
-        return response.json()
 
-    return _get_current_user
+        # Проверяем, что ответ действительно JSON
+        if "application/json" not in response.headers.get("Content-Type", ""):
+            pytest.fail(f"Expected JSON response, got: {response.headers.get('Content-Type')}")
 
+        token_data = response.json()
+
+        if not token_data.get("access_token"):
+            pytest.fail("No access token in response")
+
+        return {
+            "access_token": token_data["access_token"],
+            "id_token": token_data.get("id_token", "")
+        }
+
+    except requests.exceptions.RequestException as e:
+        pytest.fail(f"Authentication failed: {str(e)}")
 
