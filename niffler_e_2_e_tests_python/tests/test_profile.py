@@ -88,66 +88,40 @@ class TestProfile:
 
 
 
-    # def test_search_user_by_username(self, register_new_user, api_client):
-    #     # Получаем данные зарегистрированного пользователя
-    #     username, _ = register_new_user
-    #
-    #     # Тестируем поиск по имени пользователя
-    #     search_results = api_client.get_all_users(search_query=username)
-    #
-    #     # Проверяем что получили список
-    #     assert isinstance(search_results, list)
-    #
-    #     # Проверяем что поиск вернул результаты
-    #     assert len(search_results) > 0
-    #
-    #     # Проверяем что в результатах есть искомый пользователь
-    #     assert any(username.lower() in user["username"].lower() for user in search_results)
-    #     assert any(user["username"] == username for user in search_results)
+    def test_search_user_by_username(self, register_new_user, api_get_all_users):
+        # # Получаем данные зарегистрированного пользователя
+        # username, _ = register_new_user
+        #
+        # # Тестируем поиск по имени пользователя
+        # search_results = api_get_all_users(search_query=username)
+        #
+        # # Проверяем что получили список
+        # assert isinstance(search_results, list)
+        #
+        # # Проверяем что поиск вернул результаты
+        # assert len(search_results) > 0
+        #
+        # # Проверяем что в результатах есть искомый пользователь
+        # assert any(username.lower() in user["username"].lower() for user in search_results)
+        # assert any(user["username"] == username for user in search_results)
 
-    # def test_search_user_by_username_1(self, api_client, register_new_user):
-    #     username, _ = register_new_user
-    #
-    #     try:
-    #         # Логирование перед запросом
-    #         print(f"Searching for user: {username}")
-    #         print(f"Auth header: {api_client.session.headers.get('Authorization')[:15]}...")
-    #
-    #         search_results = api_client.get_all_users(search_query=username)
-    #
-    #         # Диагностика ответа
-    #         print(f"Found {len(search_results)} users")
-    #         print(f"First user: {search_results[0]['username'] if search_results else 'None'}")
-    #
-    #         assert isinstance(search_results, list)
-    #         assert len(search_results) > 0
-    #         assert any(u["username"].lower() == username.lower() for u in search_results)
-    #
-    #     except HTTPError as e:
-    #         error_msg = f"""
-    #         API Request Failed!
-    #         URL: {e.response.url}
-    #         Status: {e.response.status_code}
-    #         Response: {e.response.text}
-    #         Request Headers: {dict(e.request.headers)}
-    #         """
-    #         print(error_msg)
-    #         pytest.fail(error_msg)
+        username, _ = register_new_user
+        search_results = api_get_all_users(search_query=username)
 
-    def test_api_endpoint(self, authenticated_user_api):
-        print(response)
+        # Проверяем, что ответ — это словарь с полем 'content'
+        assert isinstance(search_results, dict), "API должен возвращать словарь"
+        assert "content" in search_results, "В ответе отсутствует поле 'content'"
 
-    def test_example(self, envs, authenticated_user_api):
-        access_token = authenticated_user_api["access_token"]
-        headers = {
-            "Authorization": f"Bearer {access_token}",
-            "Content-Type": "application/json"
-        }
+        # Проверяем, что 'content' — это список
+        assert isinstance(search_results["content"], list), "Поле 'content' должно быть списком"
 
-        # Пример API-запроса
-        response = requests.get(
-            f"{envs.gateway_url}/profile",
-            headers=headers
-        )
-        assert response.status_code == 200
+        # Проверяем, что искомый пользователь есть в результатах
+        assert any(
+            user["username"] == username
+            for user in search_results["content"]
+        ), f"Пользователь {username} не найден в результатах поиска"
+
+
+
+
 
