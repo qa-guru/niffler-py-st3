@@ -9,17 +9,15 @@ class ProfilePage:
         self.menu_button = browser.element('[aria-label="Menu"]')
         self.profile = browser.element('li.MuiMenuItem-root a.nav-link[href="/profile"]')
         self.sign_out_button = browser.all('li.MuiMenuItem-root').element_by(
-    have.text('Sign out')
-)
+            have.text('Sign out')
+        )
         self.title = browser.element('h2.MuiTypography-root.MuiTypography-h6')
 
         self.confirm_button = browser.element(
-    'div.MuiDialog-container button.MuiButton-containedPrimary'
-)
+            'div.MuiDialog-container button.MuiButton-containedPrimary'
+        )
         self.add_friend_button = browser.all('td[class*="MuiTableCell-alignRight"] button').first
         self.successful_invitation_send_alert = browser.element('.MuiAlert-message')
-
-
 
         self.all_people_button = browser.element('[role="menu"] li:nth-child(4) a')
         self.cancel_button = browser.all('button').element_by(have.text('Close'))
@@ -74,14 +72,6 @@ class ProfilePage:
         self.all_people_button.should(be.visible).click()
         self.add_friend_button.should(be.visible).click()
         self.successful_invitation_send_alert.should(have.text('Invitation sent to'))
-
-
-
-
-
-
-
-
 
 
 profile_page = ProfilePage()

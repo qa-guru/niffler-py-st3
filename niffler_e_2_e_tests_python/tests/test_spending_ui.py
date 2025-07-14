@@ -1,7 +1,7 @@
 import os
 import requests
 from selene import browser, have
-from niffler_e_2_e_tests_python.pages.spending_page import spending_page
+from ..pages.spending_page import spending_page
 
 CATEGORY_1 = 'Food'
 AMOUNT_1 = '150.50 $'
@@ -18,7 +18,7 @@ logging.basicConfig(level=logging.INFO)
 
 class TestSpending:
 
-    def test_spending_title_exists(self, authenticated_user):
+    def test_ui_spending_title_exists(self, authenticated_user):
         spending_page.check_spending_page_titles()
 
     def test_api_spending_creation(self, api_create_spending):
@@ -94,6 +94,3 @@ class TestSpending:
                 return
 
         logging.info(f"Строка с данными {CATEGORY_2}, {AMOUNT_2}, {CREATE_DATE_2} успешно удалена.")
-
-
-
