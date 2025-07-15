@@ -7,7 +7,7 @@ from dotenv import load_dotenv
 from faker import Faker
 from selene import browser, be
 
-from ..clients.category_client import NifflerCategoriesClient
+from ..clients.categories_client import NifflerCategoriesClient
 from ..models.config import Envs
 from ..pages.login_page import login_page
 from ..pages.profile_page import profile_page
@@ -82,7 +82,7 @@ def setup_mismatch_password_test(envs: Envs, generate_test_user):
     yield username, password
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture
 def authenticated_user(envs: Envs):
     username, password = envs.test_username, envs.test_password
 
@@ -191,93 +191,6 @@ def api_delete_spending(envs):
         return True
 
     return _delete_spending
-
-
-@pytest.fixture
-def api_create_category(envs):
-    """Фикстура для создания категории через API."""
-
-    def _create_category(
-            name: str,
-            username: str = "aslavret",
-            archived: bool = False,
-    ) -> Dict[str, Any]:
-        """
-        Создает новую категорию через API
-
-        :param name: Название категории
-        :param username: Имя пользователя (по умолчанию "aslavret")
-        :param archived: Архивировать ли категорию (по умолчанию False)
-        :return: Ответ API в виде словаря
-        """
-
-        API_URL = os.getenv("API_URL")
-        TOKEN = os.getenv("TOKEN")
-
-        if not all([API_URL, TOKEN]):
-            pytest.fail("API_URL or TOKEN environment variables are not set")
-
-        url = f"{API_URL}/categories/add"
-        headers = {
-            "Authorization": f"Bearer {TOKEN}",
-            "Content-Type": "application/json"
-        }
-
-        category_id = str(uuid.uuid4())
-
-        data = {
-            "id": category_id,
-            "name": name,
-            "username": username,
-            "archived": archived
-        }
-
-        response = requests.post(url, json=data, headers=headers)
-        response.raise_for_status()
-        category_data = response.json()
-
-        return category_data
-
-    return _create_category
-
-
-@pytest.fixture
-def api_get_categories(envs):
-    def _get_categories():
-        API_URL = os.getenv("API_URL")
-        TOKEN = os.getenv("TOKEN")
-
-        response = requests.get(
-            f"{API_URL}/categories/all",
-            headers={
-                "Authorization": f"Bearer {TOKEN}",
-                "Content-Type": "application/json"
-            }
-        )
-        response.raise_for_status()
-        return response.json()
-
-    return _get_categories
-
-
-@pytest.fixture
-def api_update_category(envs):
-    def _update_category(category_data: dict):
-        API_URL = os.getenv("API_URL")
-        TOKEN = os.getenv("TOKEN")
-
-        response = requests.patch(
-            f"{API_URL}/categories/update",
-            json=category_data,
-            headers={
-                "Authorization": f"Bearer {TOKEN}",
-                "Content-Type": "application/json"
-            }
-        )
-        response.raise_for_status()
-        return response.json()
-
-    return _update_category
 
 
 @pytest.fixture
@@ -414,33 +327,6 @@ def get_token_for_api_tests(envs: Envs, authenticated_user):
     return f"Bearer {token}"
 
 
-def test_get_token_fixture(get_token_for_api_tests):
-    """
-    Тест проверяет, что фикстура authenticated_user_1:
-    1. Успешно проходит авторизацию
-    2. Возвращает валидный токен в формате 'Bearer <token>'
-    3. Токен не пустой и соответствует ожидаемому формату
-    """
-    # Проверяем, что получили токен
-    assert get_token_for_api_tests is not None, "Фикстура не вернула токен"
-
-    # Проверяем формат токена
-    assert get_token_for_api_tests.startswith("Bearer "), (
-        f"Токен должен начинаться с 'Bearer ', получено: {get_token_for_api_tests[:20]}..."
-    )
-
-    token_value = get_token_for_api_tests.split()[1]
-
-    # Проверяем длину токена
-    assert len(token_value) > 30, f"Токен слишком короткий: {len(token_value)} символов"
-
-    # Проверяем структуру JWT (если используется JWT)
-    parts = token_value.split('.')
-    assert len(parts) == 3, (
-        f"JWT токен должен содержать 3 части, разделенные точками. Получено: {len(parts)} parts"
-    )
-
-    print(f"\nУспешно получен токен: {get_token_for_api_tests[:50]}...")
 
 
 @pytest.fixture
@@ -497,60 +383,6 @@ def api_get_all_users_with_token(envs: Envs, get_token_for_api_tests: str):
     return _get_all_users_with_token
 
 
-@pytest.fixture
-def api_create_category_with_fixture_get_token(envs: Envs, get_token_for_api_tests: str):
-    """
-    Фикстура для создания категории через API
-    с автоматической подстановкой токена авторизации
-    """
-
-    def _create_category(
-            name: str,
-            username: str = "aslavret",
-            archived: bool = False,
-    ) -> Dict[str, Any]:
-        """
-        Создает новую категорию через API
-
-        :param name: Название категории
-        :param username: Имя пользователя (по умолчанию "aslavret")
-        :param archived: Архивировать ли категорию (по умолчанию False)
-        :return: Ответ API в виде словаря
-        """
-        API_URL = envs.gateway_url  # Используем URL из настроек
-        url = f"{API_URL}/categories/add"
-
-        headers = {
-            "Authorization": get_token_for_api_tests,
-            "Content-Type": "application/json",
-            "Accept": "application/json"
-        }
-
-        category_id = str(uuid.uuid4())
-        data = {
-            "id": category_id,
-            "name": name,
-            "username": username,
-            "archived": archived
-        }
-
-        response = requests.post(
-            url,
-            json=data,
-            headers=headers,
-            timeout=10
-        )
-
-        response.raise_for_status()
-        # Проверка формата ответа
-
-        category_data = response.json()
-        if not isinstance(category_data, dict):
-            pytest.fail(f"Unexpected response format: {category_data}")
-
-        return category_data
-
-    return _create_category
 
 
 @pytest.fixture
@@ -560,3 +392,12 @@ def categories_client(get_token_for_api_tests):
         base_url="http://gateway.niffler.dc:8090/api",
         auth_token=get_token_for_api_tests  # Уже содержит "Bearer "
     )
+
+
+
+
+
+
+
+
+

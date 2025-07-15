@@ -13,12 +13,12 @@ class LoginPage:
         self.error_message = browser.element("//p[@class='form__error']")
 
     def sign_in(self, user: str, password: str):
-        self.username.should(be.blank).type(user)
-        self.password.should(be.blank).type(password)
+        self.username.with_(timeout=10).should(be.blank).type(user)
+        self.password.with_(timeout=10).should(be.blank).type(password)
         self.submit_button.click()
 
     def check_error_message(self):
-        self.error_message.should(have.text('Неверные учетные данные пользователя'))
+        self.error_message.with_(timeout=10).should(have.text('Неверные учетные данные пользователя'))
 
 
 login_page = LoginPage()
