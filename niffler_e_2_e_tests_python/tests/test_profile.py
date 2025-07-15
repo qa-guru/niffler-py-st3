@@ -47,8 +47,8 @@ class TestProfile:
         assert updated_user["fullname"] == new_fullname, "Полное имя не обновилось"
 
 
-    def test_api_get_all_users(self, api_get_all_users_with_token):
-        users_data = api_get_all_users_with_token(page=0)
+    def test_api_get_all_users(self, api_get_all_users):
+        users_data = api_get_all_users(page=0)
 
         assert isinstance(users_data, list)
 
@@ -63,10 +63,10 @@ class TestProfile:
         assert len(users_with_friendship) > 0
 
 
-    def test_api_search_user_by_username(self, register_new_user, api_get_all_users_with_token):
+    def test_api_search_user_by_username(self, register_new_user, api_get_all_users):
         username, _ = register_new_user
 
-        search_results = api_get_all_users_with_token(search_query=username)
+        search_results = api_get_all_users(search_query=username)
 
         assert isinstance(search_results, list)
 
