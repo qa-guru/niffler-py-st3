@@ -41,7 +41,10 @@ out/
 ### gRPC generated files ###
 /niffler-grpc-common/src/generated/**
 
+<<<<<<< HEAD
 
+=======
+>>>>>>> 62d8112e9feacfdc7a972debc749f819bce635c5
 # Virtual environment
 venv/
 .env/
@@ -49,4 +52,8 @@ venv/
 
 # Environments
 .env
+<<<<<<< HEAD
 *.env
+=======
+*.env
+>>>>>>> 62d8112e9feacfdc7a972debc749f819bce635c5

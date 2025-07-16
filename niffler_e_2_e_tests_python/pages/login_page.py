@@ -1,5 +1,7 @@
 from selene import browser, be, have
 
+browser.config.timeout = 10
+
 
 class LoginPage:
     def __init__(self):
@@ -18,7 +20,11 @@ class LoginPage:
         self.submit_button.click()
 
     def check_error_message(self):
+<<<<<<< HEAD
         self.error_message.with_(timeout=10).should(have.text('Неверные учетные данные пользователя'))
+=======
+        self.error_message.with_(timeout=15).should(have.text('Неверные учетные данные пользователя'))
+>>>>>>> 62d8112e9feacfdc7a972debc749f819bce635c5
 
 
 login_page = LoginPage()
