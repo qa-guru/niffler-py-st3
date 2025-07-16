@@ -1,12 +1,16 @@
 import os
-import uuid
-from typing import Dict, Any
+import time
+from typing import Dict, Any, List
 import requests
 import pytest
 from dotenv import load_dotenv
 from faker import Faker
-from requests import HTTPError
 from selene import browser, be
+<<<<<<< HEAD
+from ..clients.categories_client import NifflerCategoriesClient
+from ..clients.spending_client import NifflerSpendingClient
+=======
+>>>>>>> 62d8112e9feacfdc7a972debc749f819bce635c5
 from ..models.config import Envs
 from ..pages.login_page import login_page
 from ..pages.profile_page import profile_page
@@ -23,6 +27,7 @@ def envs() -> Envs:
         test_password=os.getenv("PASSWORD"),
         registration_url=os.getenv("REGISTRATION_URL"),
         auth_url=os.getenv("AUTH_URL"),
+        api_auth_url=os.getenv("API_AUTH_URL")
     )
 
 
@@ -38,34 +43,30 @@ def generate_test_user():
 def register_new_user(envs: Envs, generate_test_user):
     username, password = generate_test_user
 
-    if envs.registration_url:
-        browser.open(envs.registration_url)
+    browser.open(envs.registration_url)
 
-        login_page.username.should(be.blank).type(username)
-        login_page.password.should(be.blank).type(password)
-        login_page.submit_password.should(be.blank).type(password)
+    login_page.username.should(be.blank).type(username)
+    login_page.password.should(be.blank).type(password)
+    login_page.submit_password.should(be.blank).type(password)
 
-        login_page.submit_button.should(be.clickable).click()
+    login_page.submit_button.should(be.clickable).click()
 
-        yield username, password
+    yield username, password
 
 
 @pytest.fixture()
 def register_double_user(envs: Envs, register_new_user):
     username, password = register_new_user
 
-    if envs.registration_url:
-        browser.open(envs.registration_url)
+    browser.open(envs.registration_url)
 
-        login_page.username.should(be.blank).type(username)
-        login_page.password.should(be.blank).type(password)
-        login_page.submit_password.should(be.blank).type(password)
+    login_page.username.should(be.blank).type(username)
+    login_page.password.should(be.blank).type(password)
+    login_page.submit_password.should(be.blank).type(password)
 
-        login_page.submit_button.should(be.clickable).click()
+    login_page.submit_button.should(be.clickable).click()
 
-        yield username, password
-    else:
-        pytest.skip("Registration URL not configured")
+    yield username, password
 
 
 @pytest.fixture
@@ -73,8 +74,7 @@ def setup_mismatch_password_test(envs: Envs, generate_test_user):
     username, password = generate_test_user
     wrong_password = password + "123"
 
-    if envs.registration_url:
-        browser.open(envs.registration_url)
+    browser.open(envs.registration_url)
 
     login_page.username.should(be.blank).type(username)
     login_page.password.should(be.blank).type(password)
@@ -89,10 +89,7 @@ def setup_mismatch_password_test(envs: Envs, generate_test_user):
 def authenticated_user(envs: Envs):
     username, password = envs.test_username, envs.test_password
 
-    if envs.auth_url:
-        browser.open(envs.auth_url)
-    else:
-        pytest.skip("Auth URL not configured")
+    browser.open(envs.auth_url)
     login_page.sign_in(username, password)
 
     yield username, password
@@ -103,10 +100,7 @@ def authenticated_user_with_wrong_data(envs: Envs):
     username = envs.test_username
     password = '1234567890'
 
-    if envs.auth_url:
-        browser.open(envs.auth_url)
-    else:
-        pytest.skip("Auth URL not configured")
+    browser.open(envs.auth_url)
     login_page.sign_in(username, password)
 
     yield username, password
@@ -132,75 +126,74 @@ def create_category_via_ui(authenticated_user, envs, generate_category_name):
 
 
 @pytest.fixture
-def api_create_spending(envs):
+def get_token_for_api_tests(envs: Envs, authenticated_user):
+    # Диагностика - выводим все куки и localStorage
+    time.sleep(3)
+    print("\n=== Cookies ===")
+    for cookie in browser.driver.get_cookies():
+        print(f"{cookie['name']}: {cookie['value'][:50]}...")
 
-    def _create_spending(
-            category: str,
-            amount: float,
-            description: str = "Test spending",
-            currency: str = "USD",
-            spend_date: str = "2023-01-01",
-            username: str = "aslavret",
-    ) -> Dict[str, Any]:
+    print("\n=== LocalStorage ===")
+    items = browser.driver.execute_script(
+        "return Object.keys(window.localStorage).map(key => "
+        "`${key}: ${window.localStorage.getItem(key)}`);"
+    )
+    for item in items:
+        print(item[:100] + "..." if len(item) > 100 else item)
 
-        API_URL = os.getenv("API_URL")
-        TOKEN = os.getenv("TOKEN")
+    # Поиск токена в разных местах
+    token = None
 
-        if not all([API_URL, TOKEN]):
-            pytest.fail("API_URL or TOKEN environment variables are not set")
+    # Пробуем получить из кук
+    for cookie in browser.driver.get_cookies():
+        if any(name in cookie['name'].lower() for name in ['jwt', 'token', 'auth', 'access']):
+            token = cookie['value']
+            break
 
-        url = f"{API_URL}/spends/add"
-        headers = {
-            "Authorization": f"Bearer {TOKEN}",
-            "Content-Type": "application/json"
-        }
+    # Если не нашли в куках, пробуем localStorage
+    if not token:
+        token = browser.driver.execute_script(
+            "return window.localStorage.getItem('id_token') || "
+            "window.localStorage.getItem('authToken') || "
+            "window.localStorage.getItem('accessToken');"
+        )
 
-        spending_id = str(uuid.uuid4())
-        category_id = str(uuid.uuid4())
+    if not token:
+        # Делаем скриншот для диагностики
+        browser.driver.save_screenshot("auth_failed.png")
+        pytest.fail("Token not found after authentication. Check auth_failed.png and console output")
 
-        data = {
-            "id": spending_id,
-            "spendDate": spend_date,
-            "category": {
-                "id": category_id,
-                "name": category,
-                "username": username,
-                "archived": False
-            },
-            "currency": currency,
-            "amount": amount,
-            "description": description,
-            "username": username
-        }
-
-        try:
-            response = requests.post(url, json=data, headers=headers)
-            response.raise_for_status()
-            spending_data = response.json()
-
-            return spending_data
-
-        except HTTPError as e:
-            pytest.fail(f"Failed to create spending: {str(e)}")
-
-    return _create_spending
+    return f"Bearer {token}"
 
 
 @pytest.fixture
-def api_delete_spending(envs):
-    def _delete_spending(spending_id: str) -> bool:
-        API_URL = os.getenv("API_URL")
-        TOKEN = os.getenv("TOKEN")
+def api_get_all_users(envs: Envs, get_token_for_api_tests: str):
+    def _get_all_users_with_token(
+            page: int = 0,
+            search_query: str = "",
+            sort: str = "username,ASC"
+    ) -> List[Dict]:
+        API_URL = envs.gateway_url
 
-        if not all([API_URL, TOKEN]):
-            pytest.fail("API_URL or TOKEN environment variables not set")
+        params = {
+            "page": page,
+            "searchQuery": search_query,
+            "sort": sort
+        }
 
-        url = f"{API_URL}/spends/remove?ids={spending_id}"
         headers = {
-            "Authorization": f"Bearer {TOKEN}",
+            "Authorization": get_token_for_api_tests,
+            "Content-Type": "application/json",
             "Accept": "application/json"
         }
 
+<<<<<<< HEAD
+        response = requests.get(
+            f"{API_URL}/v2/users/all",
+            params=params,
+            headers=headers,
+            timeout=10
+=======
         response = requests.delete(url, headers=headers)
         response.raise_for_status()
         return True
@@ -299,10 +292,77 @@ def api_update_category(envs):
                 "Authorization": f"Bearer {TOKEN}",
                 "Content-Type": "application/json"
             }
+>>>>>>> 62d8112e9feacfdc7a972debc749f819bce635c5
         )
+
+        response.raise_for_status()
+
+        # Обработка разных форматов ответа
+        response_data = response.json()
+        if isinstance(response_data, list):
+            return response_data
+        return response_data.get("content", [])
+
+    return _get_all_users_with_token
+
+
+@pytest.fixture
+def categories_client(get_token_for_api_tests):
+    """Фикстура для клиента категорий с готовым токеном"""
+    return NifflerCategoriesClient(
+        base_url="http://gateway.niffler.dc:8090/api",
+        auth_token=get_token_for_api_tests
+    )
+
+
+@pytest.fixture
+def spending_client(get_token_for_api_tests):
+    """Фикстура для клиента расходов с готовым токеном"""
+    return NifflerSpendingClient(
+        base_url="http://gateway.niffler.dc:8090/api",
+        auth_token=get_token_for_api_tests  # Уже содержит "Bearer "
+    )
+
+
+@pytest.fixture
+def api_get_current_user(envs: Envs, get_token_for_api_tests: str):
+    def _get_current_user() -> Dict[str, Any]:
+        token = get_token_for_api_tests
+        url = f"{envs.gateway_url}/users/current"
+
+        response = requests.get(
+            url,
+            headers={
+                "Authorization": token,
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            },
+            timeout=10
+        )
+
         response.raise_for_status()
         return response.json()
 
-    return _update_category
+    return _get_current_user
 
 
+@pytest.fixture
+def api_update_user(envs: Envs, get_token_for_api_tests: str):
+    def _update_user(user_data: dict) -> dict:
+        auth_token = get_token_for_api_tests
+        url = f"{envs.gateway_url}/users/update"
+
+        response = requests.post(  # Или requests.post, если API требует POST
+            url,
+            json=user_data,
+            headers={
+                "Authorization": auth_token,
+                "Content-Type": "application/json"
+            },
+            timeout=10
+        )
+
+        response.raise_for_status()
+        return response.json()
+
+    return _update_user
