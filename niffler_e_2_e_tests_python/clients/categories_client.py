@@ -4,7 +4,7 @@ from typing import Dict, List, Any
 
 
 class NifflerCategoriesClient:
-    def __init__(self, base_url: str, auth_token: str):  # Изменили параметр на auth_token
+    def __init__(self, base_url: str, auth_token: str):
         self.base_url = base_url.rstrip('/')
         self.session = requests.Session()
         self.session.headers.update({
@@ -40,20 +40,12 @@ class NifflerCategoriesClient:
         url = urljoin(self.base_url, "/api/categories/add")
         response = self.session.post(url, json=data)
 
-        try:
-            response.raise_for_status()
-            return response.json()
-        except requests.exceptions.HTTPError as e:
-            # Добавляем больше информации об ошибке
-            error_msg = f"Error creating category. Status: {response.status_code}, Response: {response.text}"
-            raise requests.exceptions.HTTPError(error_msg) from e
+        response.raise_for_status()
+        return response.json()
 
     def update_category(self, category_data: Dict[str, Any]) -> Dict[str, Any]:
         """
         Обновляет существующую категорию
-
-        :param category_data: Данные категории для обновления (должен содержать id категории)
-        :return: Обновленные данные категории
         """
         if 'id' not in category_data:
             raise ValueError("Category data must contain 'id' field")
@@ -61,9 +53,5 @@ class NifflerCategoriesClient:
         url = urljoin(self.base_url, "/api/categories/update")
         response = self.session.patch(url, json=category_data)
 
-        try:
-            response.raise_for_status()
-            return response.json()
-        except requests.exceptions.HTTPError as e:
-            error_msg = f"Error updating category. Status: {response.status_code}, Response: {response.text}"
-            raise requests.exceptions.HTTPError(error_msg) from e
+        response.raise_for_status()
+        return response.json()

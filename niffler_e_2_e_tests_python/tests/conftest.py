@@ -1,12 +1,11 @@
 import os
-import uuid
+import time
 from typing import Dict, Any, List
 import requests
 import pytest
 from dotenv import load_dotenv
 from faker import Faker
 from selene import browser, be
-
 from ..clients.categories_client import NifflerCategoriesClient
 from ..clients.spending_client import NifflerSpendingClient
 from ..models.config import Envs
@@ -124,88 +123,9 @@ def create_category_via_ui(authenticated_user, envs, generate_category_name):
 
 
 @pytest.fixture
-def api_create_spending(envs):
-    def _create_spending(
-            category: str,
-            amount: float,
-            description: str = "Test spending",
-            currency: str = "USD",
-            spend_date: str = "2023-01-01",
-            username: str = "aslavret",
-    ) -> Dict[str, Any]:
-        API_URL = os.getenv("API_URL")
-        TOKEN = os.getenv("TOKEN")
-
-        if not all([API_URL, TOKEN]):
-            pytest.fail("API_URL or TOKEN environment variables are not set")
-
-        url = f"{API_URL}/spends/add"
-        headers = {
-            "Authorization": f"Bearer {TOKEN}",
-            "Content-Type": "application/json"
-        }
-
-        spending_id = str(uuid.uuid4())
-        category_id = str(uuid.uuid4())
-
-        data = {
-            "id": spending_id,
-            "spendDate": spend_date,
-            "category": {
-                "id": category_id,
-                "name": category,
-                "username": username,
-                "archived": False
-            },
-            "currency": currency,
-            "amount": amount,
-            "description": description,
-            "username": username
-        }
-
-        response = requests.post(url, json=data, headers=headers)
-        response.raise_for_status()
-        spending_data = response.json()
-
-        return spending_data
-
-    return _create_spending
-
-
-@pytest.fixture
-def api_delete_spending(envs):
-    def _delete_spending(spending_id: str) -> bool:
-        API_URL = os.getenv("API_URL")
-        TOKEN = os.getenv("TOKEN")
-
-        if not all([API_URL, TOKEN]):
-            pytest.fail("API_URL or TOKEN environment variables not set")
-
-        url = f"{API_URL}/spends/remove?ids={spending_id}"
-        headers = {
-            "Authorization": f"Bearer {TOKEN}",
-            "Accept": "application/json"
-        }
-
-        response = requests.delete(url, headers=headers)
-        response.raise_for_status()
-        return True
-
-    return _delete_spending
-
-
-
-
-
-
-
-@pytest.fixture
 def get_token_for_api_tests(envs: Envs, authenticated_user):
-    # 2. Добавляем задержку для завершения авторизации
-    import time
-    time.sleep(2)  # Можно заменить на явное ожидание элемента
-
-    # 3. Диагностика - выводим все куки и localStorage
+    # Диагностика - выводим все куки и localStorage
+    time.sleep(3)
     print("\n=== Cookies ===")
     for cookie in browser.driver.get_cookies():
         print(f"{cookie['name']}: {cookie['value'][:50]}...")
@@ -218,7 +138,7 @@ def get_token_for_api_tests(envs: Envs, authenticated_user):
     for item in items:
         print(item[:100] + "..." if len(item) > 100 else item)
 
-    # 4. Поиск токена в разных местах
+    # Поиск токена в разных местах
     token = None
 
     # Пробуем получить из кук
@@ -243,21 +163,14 @@ def get_token_for_api_tests(envs: Envs, authenticated_user):
     return f"Bearer {token}"
 
 
-
-
 @pytest.fixture
 def api_get_all_users(envs: Envs, get_token_for_api_tests: str):
-    """
-    Фикстура для получения списка пользователей через API
-    с автоматической подстановкой токена авторизации
-    """
-
     def _get_all_users_with_token(
             page: int = 0,
             search_query: str = "",
             sort: str = "username,ASC"
     ) -> List[Dict]:
-        API_URL = envs.gateway_url  # Используем URL из настроек
+        API_URL = envs.gateway_url
 
         params = {
             "page": page,
@@ -271,34 +184,22 @@ def api_get_all_users(envs: Envs, get_token_for_api_tests: str):
             "Accept": "application/json"
         }
 
-        try:
-            response = requests.get(
-                f"{API_URL}/v2/users/all",
-                params=params,
-                headers=headers,
-                timeout=10
-            )
+        response = requests.get(
+            f"{API_URL}/v2/users/all",
+            params=params,
+            headers=headers,
+            timeout=10
+        )
 
-            # Детальная обработка ошибок
-            if response.status_code == 401:
-                error_msg = f"Auth failed with token: {get_token_for_api_tests[:50]}...\n"
-                error_msg += f"Response: {response.text[:200]}"
-                pytest.fail(error_msg)
+        response.raise_for_status()
 
-            response.raise_for_status()
-
-            # Обработка разных форматов ответа
-            response_data = response.json()
-            if isinstance(response_data, list):
-                return response_data
-            return response_data.get("content", [])
-
-        except requests.exceptions.RequestException as e:
-            pytest.fail(f"API request failed: {str(e)}")
+        # Обработка разных форматов ответа
+        response_data = response.json()
+        if isinstance(response_data, list):
+            return response_data
+        return response_data.get("content", [])
 
     return _get_all_users_with_token
-
-
 
 
 @pytest.fixture
@@ -306,13 +207,12 @@ def categories_client(get_token_for_api_tests):
     """Фикстура для клиента категорий с готовым токеном"""
     return NifflerCategoriesClient(
         base_url="http://gateway.niffler.dc:8090/api",
-        auth_token=get_token_for_api_tests  # Уже содержит "Bearer "
+        auth_token=get_token_for_api_tests
     )
 
 
-
 @pytest.fixture
-def spendings_client(get_token_for_api_tests):
+def spending_client(get_token_for_api_tests):
     """Фикстура для клиента расходов с готовым токеном"""
     return NifflerSpendingClient(
         base_url="http://gateway.niffler.dc:8090/api",
@@ -322,92 +222,43 @@ def spendings_client(get_token_for_api_tests):
 
 @pytest.fixture
 def api_get_current_user(envs: Envs, get_token_for_api_tests: str):
-    """Фикстура для получения данных текущего пользователя с использованием токена из браузера"""
-
     def _get_current_user() -> Dict[str, Any]:
-        """
-        Получает данные текущего авторизованного пользователя
-        :return: Словарь с данными пользователя
-        """
-        # Получаем токен из фикстуры
         token = get_token_for_api_tests
-
-        # Формируем URL
         url = f"{envs.gateway_url}/users/current"
 
-        try:
-            # Отправляем запрос с CSRF-защитой (если требуется)
-            response = requests.get(
-                url,
-                headers={
-                    "Authorization": token,
-                    "Content-Type": "application/json",
-                    "Accept": "application/json"
-                },
-                timeout=10
-            )
+        response = requests.get(
+            url,
+            headers={
+                "Authorization": token,
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            },
+            timeout=10
+        )
 
-            # Обработка ошибок авторизации
-            if response.status_code == 401:
-                error_msg = f"""
-                Authentication failed with token: {token[:50]}...
-                URL: {url}
-                Response: {response.text[:200]}
-                """
-                pytest.fail(error_msg)
-
-            response.raise_for_status()
-            return response.json()
-
-        except requests.exceptions.RequestException as e:
-            pytest.fail(f"Failed to get current user: {str(e)}\nURL: {url}")
+        response.raise_for_status()
+        return response.json()
 
     return _get_current_user
 
 
 @pytest.fixture
 def api_update_user(envs: Envs, get_token_for_api_tests: str):
-    """Фикстура для обновления данных пользователя через API с использованием токена из браузера"""
-
     def _update_user(user_data: dict) -> dict:
-        """
-        Обновляет данные пользователя через API
-        :param user_data: Словарь с данными для обновления (должен содержать как минимум id пользователя)
-        :return: Обновленные данные пользователя
-        """
-        # Получаем токен из фикстуры
         auth_token = get_token_for_api_tests
-
-        # Формируем URL
         url = f"{envs.gateway_url}/users/update"
 
-        try:
-            # Отправляем PATCH запрос (или POST, в зависимости от API)
-            response = requests.post(  # Или requests.post, если API требует POST
-                url,
-                json=user_data,
-                headers={
-                    "Authorization": auth_token,
-                    "Content-Type": "application/json"
-                },
-                timeout=10
-            )
+        response = requests.post(  # Или requests.post, если API требует POST
+            url,
+            json=user_data,
+            headers={
+                "Authorization": auth_token,
+                "Content-Type": "application/json"
+            },
+            timeout=10
+        )
 
-            # Обработка ошибок авторизации
-            if response.status_code == 401:
-                error_msg = f"""
-                Authentication failed with token: {auth_token[:50]}...
-                Request data: {user_data}
-                Response: {response.text[:200]}
-                """
-                pytest.fail(error_msg)
-
-            response.raise_for_status()
-            return response.json()
-
-        except requests.exceptions.RequestException as e:
-            pytest.fail(f"Failed to update user: {str(e)}\nURL: {url}\nData: {user_data}")
+        response.raise_for_status()
+        return response.json()
 
     return _update_user
-
-
